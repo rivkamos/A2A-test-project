@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SkyPact · הדגמת A2A</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✈</text></svg>" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">✈</div>
+      <div>
+        <div class="brand-name">SkyPact</div>
+        <div class="brand-sub">מפגש 09 · סוכן מדבר עם סוכן (A2A)</div>
+      </div>
+    </div>
+    <div class="badges">
+      <span class="badge" id="nluBadge">NLU: …</span>
+      <span class="badge" id="dataBadge" title="סוכן הטיסות מדווח על מקור הנתונים בתוך ה-Artifact">נתונים: -</span>
+      <span class="badge mono" id="ctxBadge">contextId: -</span>
+      <button class="ghost" id="resetBtn" title="שיחה חדשה">↺ שיחה חדשה</button>
+    </div>
+  </header>
+
+  <!-- דיאגרמת הזרימה: מי מדבר עם מי, עכשיו -->
+  <section class="flow">
+    <div class="node" id="node-customer">
+      <div class="node-icon">👤</div>
+      <div class="node-title">הלקוח</div>
+      <div class="node-sub">בדפדפן</div>
+    </div>
+    <div class="wire" id="wire-customer"><span class="wire-label">HTTP + SSE</span><i class="pulse"></i></div>
+    <div class="node planner" id="node-planner">
+      <div class="node-icon">🧭</div>
+      <div class="node-title">Travel Planner</div>
+      <div class="node-sub">Client Agent · :8000</div>
+    </div>
+    <div class="wires">
+      <div class="wire a2a" id="wire-flight"><span class="wire-label">A2A</span><i class="pulse"></i></div>
+      <div class="wire a2a" id="wire-hotel"><span class="wire-label">A2A</span><i class="pulse"></i></div>
+    </div>
+    <div class="remotes">
+      <div class="node remote" id="node-flight">
+        <div class="node-icon">✈️</div>
+        <div>
+          <div class="node-title">Flight Agent</div>
+          <div class="node-sub" id="flightSub">Remote Agent · לא נמצא</div>
+        </div>
+        <div class="task-box">
+          <div class="state-pill" id="flightState">אין משימה</div>
+          <div class="mono tiny" id="flightTask">taskId: -</div>
+        </div>
+      </div>
+      <div class="node remote" id="node-hotel">
+        <div class="node-icon">🏨</div>
+        <div>
+          <div class="node-title">Hotel Agent</div>
+          <div class="node-sub" id="hotelSub">Remote Agent · לא נמצא</div>
+        </div>
+      </div>
+    </div>
+    <div class="lifecycle" id="lifecycle" title="מחזור החיים של ה-Task האחרון אצל סוכן הטיסות"></div>
+  </section>
+
+  <main class="grid">
+    <!-- צ'אט עם הלקוח -->
+    <section class="panel chat">
+      <div class="panel-head">
+        <h2>שיחה עם סוכן הנסיעות</h2>
+        <span class="hint">הלקוח רואה רק את הסוכן המתכנן</span>
+      </div>
+      <div class="messages" id="messages">
+        <div class="empty" id="emptyChat">
+          <div class="empty-title">לאן טסים? 🌍</div>
+          <p>כתבי חופשי, או התחילי מתרחיש מוכן:</p>
+          <div class="scenarios">
+            <button class="scenario" data-text="רומא 21/1 עד 26/1 עד 300 דולר">
+              <b>🇮🇹 עצירת ביניים</b><span>רומא, 300$. אין ישירה בתקציב, סוכן הטיסות ישאל</span>
+            </button>
+            <button class="scenario" data-text="ניו יורק 8/2 עד 18/2 תקציב 600 דולר, רק ישירות">
+              <b>🗽 הצעה נגדית</b><span>ניו יורק, רק ישירות. סוכן הטיסות יציע מחיר נגדי</span>
+            </button>
+            <button class="scenario" data-text="פריז 11/2 עד 16/2 עד 250 דולר, אני גמישה בתאריכים ועצירה זה בסדר">
+              <b>🇫🇷 המתכנן עונה לבד</b><span>ההעדפות ידועות מראש, הלקוח לא מוטרד</span>
+            </button>
+            <button class="scenario" data-text="לונדון לשבוע בסוף מרץ לשניים ב-900 דולר">
+              <b>🇬🇧 זוג + מלון</b><span>שני נוסעים, ואחר כך סוכן המלונות</span>
+            </button>
+          </div>
+        </div>
+      </div>
+      <form class="composer" id="composer">
+        <input id="input" autocomplete="off" placeholder="למשל: אתונה בתחילת ינואר לארבעה ימים עד 250$" />
+        <button type="submit" class="primary">שליחה</button>
+      </form>
+    </section>
+
+    <!-- הנסיעה: תקציב, העדפות, תוצאות -->
+    <section class="panel trip">
+      <div class="panel-head">
+        <h2>הנסיעה</h2>
+        <span class="hint">אפשר לשנות בכל רגע, גם באמצע משא ומתן</span>
+      </div>
+
+      <div class="trip-summary" id="tripSummary">
+        <div class="ts-item"><span>יעד</span><b id="tsDest">-</b></div>
+        <div class="ts-item"><span>תאריכים</span><b id="tsDates">-</b></div>
+        <div class="ts-item"><span>נוסעים</span><b id="tsPax">1</b></div>
+      </div>
+
+      <div class="budget">
+        <div class="budget-top">
+          <span>תקציב טיסות (סה״כ)</span>
+          <b id="budgetValue">-</b>
+        </div>
+        <input type="range" id="budget" min="100" max="2000" step="10" value="300" />
+        <div class="budget-note" id="budgetNote">הזיזי ושחררי: התקציב החדש יישלח לסוכן הטיסות</div>
+      </div>
+
+      <div class="prefs">
+        <div class="pref">
+          <span>עצירות ביניים</span>
+          <div class="seg" data-pref="allow_layovers">
+            <button data-v="null">לא ידוע</button><button data-v="true">מקובל</button><button data-v="false">רק ישירות</button>
+          </div>
+        </div>
+        <div class="pref">
+          <span>תאריכים</span>
+          <div class="seg" data-pref="flex">
+            <button data-v="null">לא ידוע</button><button data-v="true">גמישה ±3</button><button data-v="false">קבועים</button>
+          </div>
+        </div>
+        <div class="pref">
+          <span title="כמה המתכנן רשאי לחרוג מהתקציב בלי לשאול">אישור עצמאי לחריגה</span>
+          <div class="seg" data-pref="auto_stretch_pct">
+            <button data-v="0">0%</button><button data-v="5">5%</button><button data-v="10">10%</button><button data-v="20">20%</button>
+          </div>
+        </div>
+        <p class="pref-note">כשההעדפה ידועה, המתכנן עונה לסוכן הטיסות בעצמו. כשהיא "לא ידוע", הוא שואל אותך.</p>
+      </div>
+
+      <div id="booking"></div>
+      <div class="results-head">
+        <h3>הצעות מסוכן הטיסות</h3>
+        <span class="hint" id="offersNote"></span>
+      </div>
+      <div id="offers" class="offers"><div class="placeholder">עוד אין הצעות. ה-Artifact של סוכן הטיסות יופיע כאן.</div></div>
+      <div id="hotels"></div>
+    </section>
+
+    <!-- מה עובר על החוט -->
+    <section class="panel inspector">
+      <div class="panel-head">
+        <h2>A2A Inspector</h2>
+        <label class="toggle"><input type="checkbox" id="onlyA2A" /> רק הודעות A2A</label>
+      </div>
+      <details class="cards" id="cards">
+        <summary>Agent Cards שנמצאו (<span id="cardCount">0</span>)</summary>
+        <div id="cardList"></div>
+      </details>
+      <div class="log" id="log"></div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

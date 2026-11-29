@@ -1,0 +1,5 @@
+a2a-sdk[http-server]>=1.0
+uvicorn
+openai
+python-dotenv
+httpx
