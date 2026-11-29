@@ -353,14 +353,23 @@ function renderBooking(b) {
   $("booking").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 function renderHotels(ev) {
-  $("hotels").innerHTML = `<div class="results-head"><h3>🏨 מלונות ב${esc(ev.city)} (מ-Hotel Agent)</h3></div>
+  const labels = ev.labels || {};
+  const wanted = ev.wanted || [];
+  const wantedText = wanted.length ? ` · לפי: ${wanted.map((w) => labels[w] || w).join(", ")}` : "";
+  $("hotels").innerHTML = `<div class="results-head"><h3>🏨 מלונות ב${esc(ev.city)} (מ-Hotel Agent)</h3><span class="hint">${esc(wantedText)}</span></div>
     <div class="hotel-list">${ev.hotels
-      .map(
-        (h) => `<div class="hotel"><div class="h-name">${esc(h.name)}</div>
+      .map((h) => {
+        // קודם ההעדפות שהלקוח ביקש (מסומנות), אחר כך שאר המתקנים
+        const tags = [
+          ...(h.matched || []).map((a) => `<span class="tag direct">✓ ${esc(labels[a] || a)}</span>`),
+          ...(h.missing || []).map((a) => `<span class="tag lcc">✗ ${esc(labels[a] || a)}</span>`),
+          ...(h.amenities || []).filter((a) => !wanted.includes(a)).map((a) => `<span class="tag plain">${esc(labels[a] || a)}</span>`),
+        ].join("");
+        return `<div class="hotel"><div class="h-name">${esc(h.name)}</div>
         <div class="h-meta">${"★".repeat(h.stars)} · ${esc(h.area)} · ${h.rating}</div>
-        <div class="h-meta">${h.breakfast ? "כולל ארוחת בוקר" : "ללא ארוחת בוקר"}</div>
-        <div class="h-price">${h.per_night}$ ללילה</div><div class="h-meta">${h.total}$ ל-${h.nights} לילות</div></div>`
-      )
+        <div class="h-tags">${tags}</div>
+        <div class="h-price">${h.per_night}$ ללילה</div><div class="h-meta">${h.total}$ ל-${h.nights} לילות</div></div>`;
+      })
       .join("")}</div>`;
   $("hotels").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }

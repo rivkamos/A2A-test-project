@@ -73,6 +73,17 @@ CITIES: dict[str, tuple[str, list[str]]] = {
     "JFK": ("ניו יורק", ["ניו יורק", "ניויורק", "new york", "nyc"]),
     "BKK": ("בנגקוק", ["בנגקוק", "תאילנד", "bangkok"]),
 }
+# העדפות מלון: המפתח הוא החוזה מול סוכן המלונות, והמילים הן איך לקוחות מבטאים אותן
+HOTEL_PREFS: dict[str, list[str]] = {
+    "kosher": ["כשר", "הכשר", "כשרות", "ליהודים", "kosher"],
+    "near_synagogue": ["בית כנסת", "בית הכנסת", "ליהודים", "קהילה יהודית", "synagogue"],
+    "shabbat_friendly": ["שבת", "שומרי שבת", "מעלית שבת", "מפתח מכני"],
+    "breakfast": ["ארוחת בוקר", "breakfast"],
+    "pool": ["בריכה", "pool"],
+    "family": ["משפחה", "ילדים", "family"],
+    "parking": ["חניה", "חנייה", "parking"],
+    "center": ["מרכז", "במרכז", "center"],
+}
 MONTHS: list[str] = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"]
 
 
@@ -97,9 +108,11 @@ NLU_PROMPT: str = """
   "flex": true/false/null (האם הלקוח גמיש בתאריכים),
   "answer": "yes" | "no" | null (תשובה לשאלה הפתוחה),
   "select_index": מספר ההצעה שהלקוח בחר (מתחיל מ-1) או null,
+  "hotel_preferences": רשימה של העדפות למלון מתוך: {hotel_prefs}. רשימה ריקה אם לא הוזכרו,
   "reply": משפט קצר ללקוח רק אם intent הוא other
 }}
 כללים: שדה שהלקוח לא הזכיר = null. "update" = שינוי פרט בחיפוש קיים (למשל תקציב).
+כל בקשה שקשורה למלון, לינה או העדפות למלון (למשל "מלון כשר", "רציתי מלונות שמתאימים לשומרי שבת") = intent "hotel".
 הודעת הלקוח: {text}
 """
 
@@ -217,7 +230,10 @@ def rules_understand(text: str, pending: dict | None) -> dict:
     if pick and re.search(r"הזמ|בוחר|רוצה|אפשרות|הצעה", t):
         out["intent"] = "select"
         out["select_index"] = int(pick.group(3))
-    if "מלון" in t or "לינה" in t:
+    prefs = [key for key, words in HOTEL_PREFS.items() if any(w in t for w in words)]
+    if prefs:
+        out["hotel_preferences"] = prefs
+    if "מלון" in t or "לינה" in t or (prefs and out["intent"] == "other"):
         out["intent"] = "hotel"
     if "מחדש" in t or "איפוס" in t:
         out["intent"] = "reset"
@@ -234,6 +250,7 @@ async def llm_understand(text: str, session: "Session") -> dict:
         state=json.dumps(session.trip, ensure_ascii=False),
         pending=json.dumps(session.pending_question or None, ensure_ascii=False),
         cities=", ".join(f"{c}={n}" for c, (n, _) in CITIES.items()),
+        hotel_prefs=", ".join(f"{k} ({', '.join(words[:2])})" for k, words in HOTEL_PREFS.items()),
         text=text,
     )
     response = await AsyncOpenAI().responses.create(model=MODEL_NAME, input=prompt)
@@ -300,6 +317,7 @@ class Session:
         self.pending_question: dict | None = None  # שאלה של סוכן הטיסות שממתינה ללקוח
         self.offers: list[dict] = []
         self.booking_offer: dict | None = None
+        self.hotel_prefs: list[str] = []
 
     # ---------- אירועים לדפדפן ----------
     async def emit(self, kind: str, **payload) -> None:
@@ -454,6 +472,9 @@ class Planner:
                 return
 
         if intent == "hotel":
+            new_prefs = [p for p in nlu.get("hotel_preferences") or [] if p in HOTEL_PREFS]
+            # העדפות מצטברות: "מלון כשר" ואחר כך "עם בריכה" = כשר ועם בריכה
+            s.hotel_prefs = list(dict.fromkeys(s.hotel_prefs + new_prefs))
             await self.hotels()
             return
         if intent == "select" and nlu.get("select_index"):
@@ -724,12 +745,21 @@ class Planner:
         card = await self.agent_for("search_hotels")
         if not card:
             return
-        request = {"city": trip["destination"], "check_in": trip["depart_date"], "check_out": trip["return_date"]}
+        request = {
+            "city": trip["destination"],
+            "check_in": trip["depart_date"],
+            "check_out": trip["return_date"],
+            "preferences": s.hotel_prefs,
+        }
+        if s.hotel_prefs:
+            names = ", ".join(f"{HOTEL_PREFS[p][0]} ({p})" for p in s.hotel_prefs)
+            await s.decide(f"מעבירה לסוכן המלונות את ההעדפות של הלקוח: {names}.", auto=True)
         async for info in s.send_a2a(card, [new_text_part("חיפוש מלון"), new_data_part(request)]):
             if info["kind"] == "artifact_update":
-                hotels = (info.get("data") or {}).get("hotels", [])
-                await s.emit("hotels", hotels=hotels, city=city_name(trip["destination"]))
-                await s.say(f"סוכן המלונות החזיר {len(hotels)} המלצות ב{city_name(trip['destination'])}.")
+                data = info.get("data") or {}
+                hotels = data.get("hotels", [])
+                await s.emit("hotels", hotels=hotels, city=city_name(trip["destination"]), labels=data.get("labels", {}), wanted=data.get("preferences", []))
+                await s.say(f"סוכן המלונות: {info.get('text')}.")
 
 
 # =========================
