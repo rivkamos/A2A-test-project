@@ -2,7 +2,7 @@
 
 פרויקט הדגמה למפגש 09 בקורס Agentic AI. שלושה סוכנים, שלושה תהליכים נפרדים, ופרוטוקול אחד שמחבר ביניהם.
 
-![flow](https://img.shields.io/badge/A2A-1.0-6b4fd8) ![python](https://img.shields.io/badge/python-3.11+-2a3358)
+![flow](https://img.shields.io/badge/A2A-1.0-6b4fd8) ![python](https://img.shields.io/badge/python-3.10+-2a3358)
 
 ## איפה אנחנו
 
@@ -37,6 +37,8 @@ A2A נותן לכל אלה שם קבוע: `TASK_STATE_INPUT_REQUIRED`, `taskId`,
 מה שחשוב להבין: המתכנן לא מכיר את הקוד של סוכן הטיסות. הוא לא יודע מאיפה מגיעים הנתונים, איך מחושב המחיר או מתי הסוכן יחליט לשאול. הוא מכיר רק את הכרטיס ואת ההודעות. זה העיקרון של "הסוכן השני הוא קופסה שחורה" מהמצגת.
 
 ## הרצה
+
+צריך Python בגרסה 3.10 ומעלה, כי זו הגרסה המינימלית ש-`a2a-sdk` תומך בה. אם `pip` עונה `from versions: none`, כנראה שה-venv נוצר עם Python ישן יותר. כדאי לבדוק עם `python --version`.
 
 ```bash
 python -m venv .venv
